@@ -5,7 +5,7 @@
 <style>
 :root{color-scheme:dark;--bg:#17181c;--c:#25262d;--p:#a56bff;--m:#a3a3aa}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:#fff;font-family:Roboto,-apple-system,'Segoe UI',sans-serif;padding:env(safe-area-inset-top) 0 calc(170px + env(safe-area-inset-bottom))}
+body{margin:0;--bottom:240px;background:var(--bg);color:#fff;font-family:Roboto,-apple-system,'Segoe UI',sans-serif;padding:env(safe-area-inset-top) 0 calc(var(--bottom) + env(safe-area-inset-bottom))}
 main{max-width:600px;margin:auto;padding:16px}
 h1{font-size:28px;margin:0}h2{font-size:22px;margin:24px 0 12px}
 button,input{font:inherit;color:inherit;border:0;cursor:pointer}
@@ -48,10 +48,50 @@ nav a.sel{background:#34353d;color:#fff}
 #bubble{position:fixed;top:40%;left:50%;transform:translateX(-50%);background:var(--c);border-radius:20px;padding:14px 26px;font-size:40px;font-weight:700;z-index:3}
 .tint{margin:-16px -16px 0;padding:16px 16px 4px;background:linear-gradient(hsl(var(--h) 55% 30%),transparent)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
-</style></head>
+/* redesign */
+:root{--bg:#000;--panel:#121212;--c:#232323;--m:#b3b3b3}
+body{background:var(--panel);font-family:Figtree,-apple-system,'Segoe UI',sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:none;padding:16px;min-height:100vh;background:linear-gradient(#43246f,#121212 340px)}
+h1{font-size:30px;font-weight:800;letter-spacing:-.02em}h2{font-weight:800;letter-spacing:-.01em;margin:32px 0 14px}
+.btn{background:rgba(255,255,255,.09);border-radius:999px;transition:background .2s,transform .1s}.btn:hover{background:rgba(255,255,255,.18)}
+.btn.on{background:var(--p);color:#000}
+input{background:#fff;color:#000;font-weight:600}
+.art{border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.45)}.art.round{border-radius:50%}
+.row{margin:0 -8px;padding:6px 8px;border-radius:8px;transition:background .15s}.row:hover{background:rgba(255,255,255,.08)}
+.tx b{font-weight:600}
+.add{border-radius:50%;width:36px;height:36px;flex:none;box-shadow:inset 0 0 0 1.5px #777;color:#fff;font-size:20px}
+.add:hover{background:var(--p);box-shadow:none;color:#000}
+.card{width:164px;padding:10px;border-radius:10px;transition:background .2s}.card:hover{background:rgba(255,255,255,.08)}
+.scroll{gap:4px;margin:0 -10px;padding:0 4px;scroll-snap-type:x proximity}.scroll>*{scroll-snap-align:start}.scroll>.btn{margin:0 4px}
+.quad{width:100%;box-shadow:0 8px 20px rgba(0,0,0,.45)}.row .quad{width:56px;flex:none}
+.quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-top:16px}
+.quick button{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.1);border-radius:6px;overflow:hidden;height:56px;font-weight:700;font-size:13px;line-height:1.25}
+.quick .art{width:56px;border-radius:0}.quick span:last-child{max-height:34px;overflow:hidden;padding-right:8px}
+.pick{flex:none;width:min(62vw,240px);margin:0 6px;position:relative;border-radius:14px;overflow:hidden}
+.pick .art{width:100%;aspect-ratio:3/4;border-radius:0;font-size:64px;align-items:center;justify-content:center}
+.pick>span:last-child{position:absolute;inset:auto 0 0;padding:60px 14px 14px;background:linear-gradient(transparent,rgba(0,0,0,.9))}
+.pick b{display:block;font-size:22px;font-weight:800}.pick small{color:#ddd}
+#now{background:linear-gradient(100deg,#5b2e91,#2a1a3f);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+nav{background:rgba(12,12,12,.86);border-radius:20px}nav a{line-height:1.3;padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px}
+nav a.sel{background:none;color:#fff}nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}nav a.sel svg{stroke:var(--p);stroke-width:2.6}
+#panel{background:#282828}#side{display:none}
+@media (min-width:900px){
+body{background:#000;padding:8px 8px 110px 288px;--bottom:110px}
+main{border-radius:10px;padding:24px 32px;min-height:calc(100vh - 118px)}
+.tint{margin:-24px -32px 0;padding:24px 32px 4px}
+nav{position:fixed;left:8px;top:8px;width:272px;flex-direction:column;border-radius:10px;background:var(--panel);padding:8px}
+nav a{flex:none;flex-direction:row;gap:16px;padding:12px 16px;font-size:16px}
+#side{display:block;position:fixed;left:8px;top:184px;bottom:110px;width:272px;overflow:auto;background:var(--panel);border-radius:10px;padding:8px 16px 16px}
+#bottom{left:8px;right:8px;max-width:none}#now{margin:0;display:flex;align-items:center;gap:16px;justify-content:space-between;min-height:86px}
+.card{width:196px}.grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+#az{right:14px}
+}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap"></head>
 <body>
+<aside id="side"></aside>
 <main id="view">Loading…</main>
-<div id="bottom"><div id="now" class="tx" hidden></div><nav><a href="#home">Home</a><a href="#search">Search</a><a href="#library">Library</a></nav></div>
+<div id="bottom"><div id="now" class="tx" hidden></div><nav><a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Home</a><a href="#search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5"/></svg>Search</a><a href="#library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M9 4v16M14 5l5 15"/></svg>Library</a></nav></div>
 <div id="sheet" hidden><div id="panel" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
 <div id="az" hidden aria-hidden="true"></div>
@@ -60,6 +100,8 @@ nav a.sel{background:#34353d;color:#fff}
 'use strict';
 const ID = location.pathname.split('/').filter(Boolean).pop();
 const $ = (id) => document.getElementById(id);
+// Opened as a file or in a preview, there is no server: show sample songs.
+const DEMO = !location.protocol.startsWith('http') || location.search === '?demo';
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -72,6 +114,8 @@ let name = store.get('party.name', ''), guestId = store.get('party.guest.' + ID,
 let sort = 'alpha', reversed = false, log = [], pageIds = [];
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hue = (k) => [...k].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0);
+const mine = new Set(), hosted = new Set();
+let np = null, upNext = [], votes = 0, needed = 0, voteSkip = true;
 const adds = new Set(store.get('party.adds.' + ID, []));
 const likes = new Set(store.get('party.likes.' + ID, []));
 
@@ -80,12 +124,12 @@ const covers = store.get('party.covers', {}), wanted = new Map();
 const keyOf = (s) => (s.artist + '|' + (s.album || s.title)).toLowerCase();
 const plain = (t) => String(t).toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
 function art(s, cls = '', label = '') {
-  const k = keyOf(s), url = covers[k];
+  const k = keyOf(s), url = hosted.has(k) ? '/api/sessions/' + ID + '/cover?k=' + enc(k) : covers[k];
   return `<span class="art ${cls}" data-k="${esc(k)}" data-a="${esc(s.artist)}" data-n="${esc(s.album || s.title)}" style="background:hsl(${hue(k)} 50% 35%)">${label || esc((s.album || s.title || '♪')[0])}${url && !label ? `<img alt="" src="${esc(url)}">` : ''}</span>`;
 }
 const seen = new IntersectionObserver((es) => es.forEach((e) => {
   const d = e.target.dataset;
-  if (e.isIntersecting && covers[d.k] === undefined) { wanted.delete(d.k); wanted.set(d.k, [d.a, d.n]); }
+  if (e.isIntersecting && covers[d.k] === undefined && !hosted.has(d.k)) { wanted.delete(d.k); wanted.set(d.k, [d.a, d.n]); }
   else if (!e.isIntersecting) wanted.delete(d.k);
 }));
 let busy = false;
@@ -154,7 +198,7 @@ function page() {
   pageIds = [];
   if (view === 'adds') {
     const top = log.reduce((a, x) => (x.likes > (a?.likes || 0) ? x : a), null);
-    return back + '<h1>Added in this car</h1>' + (top ? `<p class="m">Car favourite: ${esc(top.title || 'A song')}, added by ${esc(top.by)}</p>` : '') + ([...log].reverse().map((x) => `<div class="row">${art(byId.get(x.songId) || { artist: x.artist || '', title: x.title || '' })}<span class="tx"><b>${esc(x.title || 'A song')}</b><small>${esc(x.by)} added it · ${esc(x.artist)}</small></span><button class="add" style="margin-left:auto;flex:none" data-like="${x.n}" aria-pressed="${likes.has(x.n)}" aria-label="Like">${likes.has(x.n) ? '♥' : '♡'}<small> ${x.likes || ''}</small></button></div>`).join('') || '<p class="m">Nothing added yet. Be the first.</p>');
+    return back + '<h1>Added in this car</h1>' + (top ? `<p class="m">Car favourite: ${esc(top.title || 'A song')}, added by ${esc(top.by)}</p>` : '') + ([...log].reverse().map((x) => `<div class="row">${art(byId.get(x.songId) || { artist: x.artist || '', title: x.title || '' })}<span class="tx"><b>${esc(x.title || 'A song')}</b><small>${esc(x.by)} added it · ${esc(x.artist)}</small></span><button class="add" style="margin-left:auto;flex:none" data-like="${x.n}" aria-pressed="${likes.has(x.n)}" aria-label="Like">${likes.has(x.n) ? '♥' : '♡'}<small> ${x.likes || ''}</small></button>${mine.has(x.n) ? `<button class="btn" data-remove="${x.n}">Remove</button>` : ''}</div>`).join('') || '<p class="m">Nothing added yet. Be the first.</p>');
   }
   if (!lib) return head('Hi, ' + (name || 'there')) + '<p class="m">The library has not arrived yet. You can still use Search.</p>';
   if (view === 'library') {
@@ -184,16 +228,21 @@ function page() {
     return `<div class="tint" style="--h:${hue(arg)}">` + back + `<h1 style="margin:48px 0 12px">${esc(arg)}</h1><button class="btn on" data-ten>Shuffle 10 in</button></div>` + section('Albums', [...albums].filter(([, x]) => x[0].artist === arg).map(albumCard).join('')) + '<h2>Songs</h2>' + rows(a);
   }
   const o = lib.orders || {}, mixes = new Map();
-  for (const s of list(o.frequent)) if (s.artist) mixes.set(s.artist, (mixes.get(s.artist) || 0) + 1);
+  for (const x of list(o.frequent)) if (x.artist) mixes.set(x.artist, (mixes.get(x.artist) || 0) + 1);
+  if (!mixes.size) for (const [n, x] of [...artists].sort((p, r) => r[1].length - p[1].length).slice(0, 8)) mixes.set(n, x.length);
   const decades = new Map();
-  for (const s of lib.songs) if (s.year) { const d = Math.floor(s.year / 10) * 10; decades.set(d, [...(decades.get(d) || []), s]); }
-  return `<div class="top"><button data-name><h1>Hi, ${esc(name || 'there')} ✎</h1></button><a class="btn" style="line-height:44px;color:#fff;text-decoration:none" href="#adds">Added · ${log.length}</a></div><p><button class="btn" data-invite>Invite a passenger</button></p>`
-    + section('Recently added', list(o.added).slice(0, 12).map(songCard).join(''))
-    + section('Most played', [...mixes].slice(0, 10).map(([n, c]) => card('artist/' + enc(n), art(artists.get(n)[0], '', esc('MIX · ' + n)).replace('<span ', '<span data-label="1" '), n, c + ' songs')).join(''))
-    + section('Decades', [...decades].filter(([, a]) => a.length >= 5).sort((a, b) => b[0] - a[0]).map(([d, a]) => card('decade/' + d, `<span class="art" data-label="1" style="background:linear-gradient(135deg,hsl(${hue(d + '')} 60% 45%),hsl(${hue(d + '')} 60% 22%));font-size:30px">${d}s</span>`, d + 's mix', a.length + ' songs')).join(''))
-    + section('Recently played', list(o.recent).slice(0, 12).map(songCard).join(''))
-    + section('Playlists', lib.playlists.slice(0, 12).map((p) => card('list/' + enc(p.id), quad(p), p.name)).join(''))
-    + (o.added?.length || o.recent?.length ? '' : section('Albums', [...albums].slice(0, 12).map(albumCard).join('')));
+  for (const x of lib.songs) if (x.year) { const d = Math.floor(x.year / 10) * 10; decades.set(d, (decades.get(d) || 0) + 1); }
+  const h = new Date().getHours(), hi = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const quick = list(o.recent?.length ? o.recent : o.added).slice(0, 6);
+  return `<div class="top"><button data-name><h1>${hi}, ${esc(name || 'there')} ✎</h1></button></div>`
+    + `<div class="scroll" style="margin-top:14px"><a class="btn on" style="line-height:44px;text-decoration:none" href="#adds">Added · ${log.length}</a><button class="btn" data-invite>Invite</button><button class="btn" data-go="library/playlists">Playlists</button><button class="btn" data-go="library/albums">Albums</button><button class="btn" data-go="library/artists">Artists</button></div>`
+    + `<div class="quick">${quick.map((x) => `<button data-song="${esc(x.id)}">${art(x)}<span>${esc(x.title)}</span></button>`).join('')}</div>`
+    + section('Top picks for you', [...mixes].slice(0, 8).map(([n, c]) => `<button class="pick" data-go="artist/${enc(n)}">${art(artists.get(n)[0])}<span><small>Artist mix · ${c} songs</small><b>${esc(n)}</b></span></button>`).join(''))
+    + section('Recently added', list(o.added).slice(0, 14).map(songCard).join(''))
+    + section('Recently played', list(o.recent).slice(0, 14).map(songCard).join(''))
+    + section('Your playlists', lib.playlists.slice(0, 14).map((p) => card('list/' + enc(p.id), quad(p), p.name, p.songIds.length + ' songs')).join(''))
+    + section('Decade mixes', [...decades].filter(([, c]) => c >= 5).sort((p, r) => r[0] - p[0]).map(([d, c]) => card('decade/' + d, `<span class="art" data-label="1" style="background:linear-gradient(135deg,hsl(${hue(d + '')} 70% 50%),hsl(${hue(d + '')} 70% 20%));font-size:34px">${d}s</span>`, d + 's mix', c + ' songs')).join(''))
+    + section('Albums', [...albums].slice(0, 14).map(albumCard).join(''));
 }
 const more = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { limit += 80; render(); } }, { rootMargin: '400px' });
 function watch() {
@@ -204,6 +253,7 @@ function watch() {
 function render() {
   if (!location.hash) try { history.replaceState(null, '', '#home'); } catch {} // blocked in file previews
   $('view').innerHTML = (ended ? '<p><b>This session has ended.</b></p>' : online ? '' : '<p class="m">Waiting for the driver’s phone…</p>') + page();
+  $('side').innerHTML = lib ? '<h2 style="margin:12px 0">Your library</h2>' + lib.playlists.map(listRow).join('') : '';
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('sel', location.hash.startsWith(a.hash)));
   const az = !!lib && ['#library', '#library/songs'].includes(location.hash) && ['alpha', 'artist', 'album'].includes(sort) && !reversed;
   $('az').hidden = !az; document.body.classList.toggle('az', az);
@@ -260,6 +310,8 @@ async function addAll(ids) {
   queueing = false;
 }
 document.addEventListener('click', (e) => {
+  const link = DEMO && e.target.closest('a[href^="#"]');
+  if (link) { e.preventDefault(); location.hash = link.getAttribute('href'); return; }
   if (e.target.id === 'sheet') return sheet('');
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
@@ -267,6 +319,9 @@ document.addEventListener('click', (e) => {
   if (dup) sheet(`<h2 style="margin:0">${esc(dup.by)} already added this</h2><button class="btn on" data-now="queue" data-id="${esc(d.add)}">Add it again</button><button class="btn" data-close>Leave it</button>`);
   else if (d.add) add(d.add);
   else if ('close' in d) sheet('');
+  else if ('queue' in d) sheet('<h2 style="margin:0">Up next</h2>' + upNext.map((s) => `<div class="tx"><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></div>`).join(''));
+  else if ('vote' in d) send({ type: 'vote', songId: np?.id });
+  else if (d.remove) send({ type: 'remove', n: +d.remove });
   else if (d.like) send({ type: 'like', n: +d.like, on: !likes.has(+d.like) });
   else if ('invite' in d) sheet(`<h2 style="margin:0">Scan to join</h2><img alt="QR code to join this session" src="/api/sessions/${ID}/qr.png" style="width:100%;max-width:300px;margin:auto;border-radius:12px"><button class="btn on" data-copy>Copy link</button>`);
   else if ('copy' in d) (navigator.clipboard?.writeText(location.origin + location.pathname) || Promise.reject()).then(() => toast('Link copied'), () => toast('Could not copy the link'));
@@ -299,11 +354,14 @@ addEventListener('hashchange', () => { limit = 80; sheet(''); render(); scrollTo
 // Redraw without stealing the keyboard from someone who is typing.
 const refresh = () => { if (document.activeElement?.id !== 'q') render(); else if ($('res')) { $('res').innerHTML = results(); watch(); } };
 
-async function load() {
+async function load(sample) {
   try {
-    const r = await fetch('/api/sessions/' + ID + '/library', { cache: 'no-store' });
-    if (r.status !== 200) return;
-    lib = await r.json();
+    if (sample) lib = sample;
+    else {
+      const r = await fetch('/api/sessions/' + ID + '/library', { cache: 'no-store' });
+      if (r.status !== 200) return;
+      lib = await r.json();
+    }
     byId = new Map(); albums = new Map(); artists = new Map();
     const put = (m, k, s) => (m.get(k) || m.set(k, []).get(k)).push(s);
     for (const s of lib.songs) {
@@ -315,31 +373,46 @@ async function load() {
     refresh();
   } catch {}
 }
-function now(n) { $('now').hidden = !n?.title; $('now').innerHTML = n?.title ? `<b>${esc(n.title)}</b><small>Now playing · ${esc(n.artist)}</small>` : ''; }
+function now(n) { np = n; bar(); }
+function bar() {
+  $('now').hidden = !np?.title;
+  $('now').innerHTML = np?.title ? `<b>${esc(np.title)}</b><small>Now playing · ${esc(np.artist)}</small><div class="top" style="margin-top:6px">${upNext.length ? '<button class="btn" data-queue>Up next</button>' : '<span></span>'}${voteSkip && np.id ? `<button class="btn" data-vote>Skip${votes ? ` · ${votes}/${needed || '?'}` : ''}</button>` : ''}</div>` : '';
+}
 function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
   ws.onopen = () => { retry = 0; send({ type: 'guest', id: ID, guestId, name }); };
   ws.onmessage = (ev) => {
     let m; try { m = JSON.parse(ev.data); } catch { return; }
-    if (m.type === 'welcome') { guestId = m.guestId; store.set('party.guest.' + ID, guestId); online = m.hostOnline; log = m.log || []; now(m.nowPlaying); refresh(); load(); }
+    if (m.type === 'welcome') { guestId = m.guestId; store.set('party.guest.' + ID, guestId); online = m.hostOnline; log = m.log || []; upNext = m.upNext || []; (m.covers || []).forEach((k) => hosted.add(k)); (m.mine || []).forEach((n) => mine.add(n)); now(m.nowPlaying); refresh(); load(); }
     else if (m.type === 'host') { online = m.online; refresh(); if (online) load(); }
     else if (m.type === 'log') { log = m.log; const y = scrollY; refresh(); scrollTo(0, y); }
     else if (m.type === 'liked') { m.on ? likes.add(m.n) : likes.delete(m.n); store.set('party.likes.' + ID, [...likes]); const y = scrollY; refresh(); scrollTo(0, y); }
-    else if (m.type === 'state') now(m.nowPlaying);
+    else if (m.type === 'state') { if (m.nowPlaying?.id !== np?.id) votes = 0; else votes = m.votes || 0; upNext = m.upNext || []; voteSkip = m.voteSkip !== false; now(m.nowPlaying); }
+    else if (m.type === 'votes') { votes = m.votes; needed = m.needed; bar(); }
+    else if (m.type === 'mine') { mine.add(m.n); const y = scrollY; refresh(); scrollTo(0, y); }
+    else if (m.type === 'pending') toast('Waiting for approval');
+    else if (m.type === 'covers') m.keys.forEach((k) => { hosted.add(k); document.querySelectorAll('.art').forEach((el) => { if (el.dataset.k === k && !el.dataset.label && !el.querySelector('img')) el.insertAdjacentHTML('beforeend', `<img class="new" alt="" src="/api/sessions/${ID}/cover?k=${enc(k)}">`); }); });
     else if (m.type === 'library-updated') load();
     else if (m.type === 'results' && m.reqId === liveReq) { live = m.songs; refresh(); }
     else if (m.type === 'added') {
       if (m.ok) { adds.add(m.songId); store.set('party.adds.' + ID, [...adds]); }
-      toast(m.ok ? 'Added: ' + (byId.get(m.songId)?.title || live.find((s) => s.id === m.songId)?.title || 'song') : 'Could not add that song');
+      toast(m.reason === 'declined' ? 'Not approved' : m.ok ? 'Added: ' + (byId.get(m.songId)?.title || live.find((s) => s.id === m.songId)?.title || 'song') : 'Could not add that song');
       const y = scrollY; refresh(); scrollTo(0, y);
     } else if (m.type === 'ended') { ended = true; refresh(); }
-    else if (m.type === 'error') toast({ 'slow-down': 'Slow down a little', 'host-offline': 'The driver’s phone is offline', limit: 'You’ve used all your songs' }[m.error] || 'That did not work');
+    else if (m.type === 'error') toast({ 'slow-down': 'Slow down a little', 'host-offline': 'The driver’s phone is offline', limit: 'You’ve used all your songs', 'too-late': 'Too late to remove that one' }[m.error] || 'That did not work');
   };
   ws.onclose = (ev) => {
     if (ended || ev.code === 4000 || ev.code === 4004) { ended = true; refresh(); return; }
     online = false; refresh(); retry = Math.min(retry + 1, 6); setTimeout(connect, 500 * 2 ** retry);
   };
 }
-render(); connect(); if (!name) askName();
+if (DEMO) {
+  const songs = [['Gorillaz', 'Plastic Beach', 2010, 'Stylo', 'Rhinestone Eyes'], ['Pink Floyd', 'The Dark Side of the Moon', 1973, 'Money', 'Time'], ['Daft Punk', 'Discovery', 2001, 'One More Time', 'Digital Love'], ['Linkin Park', 'Meteora', 2003, 'Numb', 'Faint'], ['Adele', '21', 2011, 'Rumour Has It', 'Set Fire to the Rain'], ['Coldplay', 'Parachutes', 2000, 'Yellow', 'Trouble']]
+    .flatMap(([artist, album, year, ...t], i) => t.map((title, j) => ({ id: i + '-' + j, title, artist, album, albumId: 'a' + i, year, track: j + 1, disc: 1 })));
+  const ids = songs.map((x) => x.id);
+  online = true;
+  load({ songs, playlists: [{ id: 'p1', name: 'Road trip', songIds: ids.filter((_, i) => i % 2 === 0) }, { id: 'p2', name: 'Sing along', songIds: ids.slice(2, 9) }], orders: { added: ids, recent: [...ids].reverse(), frequent: ids } });
+  render(); toast('Preview with sample songs'); if (!name) askName();
+} else { render(); connect(); if (!name) askName(); }
 </script>
 </body></html>
