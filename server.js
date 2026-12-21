@@ -64,6 +64,11 @@ function newSession({ maxPerGuest, ttlHours }) {
     host: null, // ws
     guests: new Map(), // guestId -> { ws, name, added, offered:Set, lastSearch, lastAdd }
     nowPlaying: null,
+    owners: new Map(), // entry number -> guestId
+    voteSkip: true,
+    votes: new Set(),
+    upNext: [],
+    covers: new Map(), // album key -> { buf, type }
     meta: new Map(), // songId -> { title, artist }
     log: [], // what guests added, newest last
     seq: 0, // numbers the log entries
@@ -163,6 +168,26 @@ app.post('/api/sessions/:id/library', big, (req, res) => {
   for (const x of outSongs) s.meta.set(x.id, { title: x.title, artist: x.artist });
   broadcast(s, { type: 'library-updated' });
   res.json({ ok: true, songs: outSongs.length, playlists: outLists.length });
+});
+
+app.post('/api/sessions/:id/covers', express.json({ limit: '100kb' }), (req, res) => {
+  const s = sessions.get(req.params.id);
+  const token = (req.get('authorization') || '').replace(/^Bearer /, '');
+  if (!s || !safeEqual(token, s.hostToken)) return res.status(404).json({ error: 'no such session' });
+  const key = str(req.body?.key, 260);
+  const buf = Buffer.from(str(req.body?.data, 90_000), 'base64');
+  const magic = buf.subarray(0, 4).toString('hex');
+  const type = magic.startsWith('ffd8ff') ? 'image/jpeg' : magic === '89504e47' ? 'image/png' : magic === '52494646' ? 'image/webp' : '';
+  if (!key || !type || s.covers.size >= 300) return res.status(400).json({ error: 'not stored' });
+  s.covers.set(key, { buf, type });
+  broadcast(s, { type: 'covers', keys: [key] });
+  res.json({ ok: true });
+});
+
+app.get('/api/sessions/:id/cover', (req, res) => {
+  const c = sessions.get(req.params.id)?.covers.get(String(req.query.k || ''));
+  if (!c) return res.status(404).end();
+  res.set({ 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' }).type(c.type).send(c.buf);
 });
 
 // Public on purpose: the guest page loads it. Session ids are unguessable.
@@ -281,6 +306,9 @@ function hello(ws, m) {
       hostOnline: !!s.host,
       nowPlaying: s.nowPlaying,
       log: s.log,
+      upNext: s.upNext,
+      covers: [...s.covers.keys()],
+      mine: s.log.filter((e) => s.owners.get(e.n) === guestId).map((e) => e.n),
     });
     s.host && send(s.host, { type: 'guests', count: [...s.guests.values()].filter((x) => x.ws).length });
   }
@@ -306,6 +334,24 @@ function onGuest(ws, m) {
     e.likes = who.size;
     send(ws, { type: 'liked', n: e.n, on: !!m.on });
     return broadcast(s, { type: 'log', log: s.log });
+  }
+  if (m.type === 'vote') {
+    const id = s.nowPlaying?.id;
+    if (!s.voteSkip || !id || m.songId !== id || s.skipped === id) return;
+    s.votes.add(guestId);
+    const connected = [...s.guests.values()].filter((x) => x.ws).length;
+    const needed = Math.max(2, Math.floor(connected / 2) + 1);
+    broadcast(s, { type: 'votes', votes: s.votes.size, needed });
+    if (s.votes.size >= needed) {
+      s.skipped = id;
+      send(s.host, { type: 'skip', songId: id });
+    }
+    return;
+  }
+  if (m.type === 'remove') {
+    const e = s.log.find((x) => x.n === m.n);
+    if (e && s.owners.get(e.n) === guestId) send(s.host, { type: 'remove', n: e.n, songId: e.songId, guestId });
+    return;
   }
   if (m.type === 'search') {
     const q = clip(m.q, 80).trim();
@@ -363,6 +409,8 @@ function onHost(ws, m) {
       const songId = clip(m.songId, 200);
       s.log.push({ n: ++s.seq, songId, ...s.meta.get(songId), by: g.name || 'A guest', likes: 0 });
       if (s.log.length > 100) s.likers.delete(s.log.shift().n);
+      s.owners.set(s.seq, clip(m.guestId, 32));
+      send(g.ws, { type: 'mine', n: s.seq });
       broadcast(s, { type: 'log', log: s.log });
     }
     return send(g.ws, {
@@ -374,10 +422,33 @@ function onHost(ws, m) {
     });
   }
   if (m.type === 'state') {
-    s.nowPlaying = m.nowPlaying
-      ? { title: clip(m.nowPlaying.title, 120), artist: clip(m.nowPlaying.artist, 120) }
-      : null;
-    return broadcast(s, { type: 'state', nowPlaying: s.nowPlaying });
+    const brief = (x) => ({ id: clip(x?.id, 200), title: clip(x?.title, 120), artist: clip(x?.artist, 120) });
+    const before = s.nowPlaying?.id;
+    s.nowPlaying = m.nowPlaying ? brief(m.nowPlaying) : null;
+    s.upNext = (Array.isArray(m.upNext) ? m.upNext : []).slice(0, 10).map(brief);
+    if (before !== s.nowPlaying?.id) {
+      s.votes.clear();
+      s.skipped = null;
+    }
+    return broadcast(s, { type: 'state', nowPlaying: s.nowPlaying, upNext: s.upNext, votes: s.votes.size, voteSkip: s.voteSkip });
+  }
+  if (m.type === 'rules') {
+    const n = Number(m.maxPerGuest);
+    s.maxPerGuest = n > 0 ? Math.min(n, 1000) : 0;
+    s.voteSkip = m.voteSkip !== false;
+    return broadcast(s, { type: 'state', nowPlaying: s.nowPlaying, upNext: s.upNext, votes: s.votes.size, voteSkip: s.voteSkip });
+  }
+  if (m.type === 'pending') {
+    return send(s.guests.get(clip(m.guestId, 32))?.ws, { type: 'pending', songId: clip(m.songId, 200) });
+  }
+  if (m.type === 'removed') {
+    const g = s.guests.get(clip(m.guestId, 32));
+    if (!m.ok) return send(g?.ws, { type: 'error', error: 'too-late' });
+    s.log = s.log.filter((e) => e.n !== m.n);
+    s.owners.delete(m.n);
+    s.likers.delete(m.n);
+    if (g) g.added = Math.max(0, g.added - 1);
+    return broadcast(s, { type: 'log', log: s.log });
   }
   if (m.type === 'close') return endSession(s, 'host closed');
 }
