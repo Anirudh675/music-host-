@@ -340,7 +340,7 @@ function onGuest(ws, m) {
     if (!s.voteSkip || !id || m.songId !== id || s.skipped === id) return;
     s.votes.add(guestId);
     const connected = [...s.guests.values()].filter((x) => x.ws).length;
-    const needed = Math.max(2, Math.floor(connected / 2) + 1);
+    const needed = Math.floor(connected / 2) + 1;
     broadcast(s, { type: 'votes', votes: s.votes.size, needed });
     if (s.votes.size >= needed) {
       s.skipped = id;
