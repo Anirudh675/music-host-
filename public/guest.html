@@ -120,9 +120,9 @@ const adds = new Set(store.get('party.adds.' + ID, []));
 const likes = new Set(store.get('party.likes.' + ID, []));
 
 // ── Covers from Apple: one lookup every 3.1 s (Apple allows about 20 a minute), newest on screen first.
-const covers = store.get('party.covers', {}), wanted = new Map();
+const covers = store.get('party.covers2', {}), wanted = new Map();
 const keyOf = (s) => (s.artist + '|' + (s.album || s.title)).toLowerCase();
-const plain = (t) => String(t).toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+const plain = (t) => String(t).normalize('NFKD').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
 function art(s, cls = '', label = '') {
   const k = keyOf(s), url = hosted.has(k) ? '/api/sessions/' + ID + '/cover?k=' + enc(k) : covers[k];
   return `<span class="art ${cls}" data-k="${esc(k)}" data-a="${esc(s.artist)}" data-n="${esc(s.album || s.title)}" style="background:hsl(${hue(k)} 50% 35%)">${label || esc((s.album || s.title || '♪')[0])}${url && !label ? `<img alt="" src="${esc(url)}">` : ''}</span>`;
@@ -141,16 +141,16 @@ setInterval(() => {
   const done = (url) => {
     clearTimeout(wait); busy = false; tag.remove(); window.cover = () => {};
     if (url === null) return; // network trouble: try again another time
-    covers[k] = url; store.set('party.covers', covers);
+    covers[k] = url; store.set('party.covers2', Object.fromEntries(Object.entries(covers).filter(([, v]) => v)));
     if (url) document.querySelectorAll('.art').forEach((el) => {
       if (el.dataset.k === k && !el.querySelector('img') && !el.dataset.label) el.insertAdjacentHTML('beforeend', `<img class="new" alt="" src="${esc(url)}">`);
     });
   };
   const wait = setTimeout(done, 8000, null);
   window.cover = (r) => {
-    const want = plain(artist), title = plain(album);
+    const want = plain(artist.split(/ feat\.? | ft\.? |[,;&/]/i)[0]), title = plain(album.split(' - ')[0]);
     const same = (r.results || []).filter((x) => { const a = plain(x.artistName); return want && a && (a.includes(want) || want.includes(a)); });
-    const hit = same.find((x) => plain(x.collectionName || '').startsWith(title));
+    const hit = same.find((x) => { const c = plain(x.collectionName || ''); return c && title && (c.startsWith(title) || title.startsWith(c)); });
     done(hit?.artworkUrl100 ? hit.artworkUrl100.replace('100x100', '300x300') : '');
   };
   tag.onerror = () => done(null);
