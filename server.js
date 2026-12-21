@@ -64,6 +64,10 @@ function newSession({ maxPerGuest, ttlHours }) {
     host: null, // ws
     guests: new Map(), // guestId -> { ws, name, added, offered:Set, lastSearch, lastAdd }
     nowPlaying: null,
+    meta: new Map(), // songId -> { title, artist }
+    log: [], // what guests added, newest last
+    seq: 0, // numbers the log entries
+    likers: new Map(), // entry number -> Set of guestIds (never sent to guests)
   };
   sessions.set(id, s);
   return s;
@@ -120,6 +124,7 @@ app.post('/api/sessions', small, (req, res) => {
 });
 
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+const num = (v) => (Number.isFinite(v) && v > 0 && v < 1e6 ? Math.round(v) : 0);
 
 // The host app pushes what is in its library so guests can browse it.
 // Display fields only; anything else the app sends is dropped here.
@@ -138,7 +143,8 @@ app.post('/api/sessions/:id/library', big, (req, res) => {
     if (!id || ids.has(id)) continue;
     ids.add(id);
     const year = Number.isInteger(x?.year) && x.year > 1000 && x.year < 3000 ? x.year : 0;
-    outSongs.push({ id, title: str(x?.title, 120), artist: str(x?.artist, 120), album: str(x?.album, 120), year });
+    outSongs.push({ id, title: str(x?.title, 120), artist: str(x?.artist, 120), album: str(x?.album, 120), year,
+      albumId: str(x?.albumId, 200), duration: num(x?.duration), track: num(x?.track), disc: num(x?.disc) });
   }
   const outLists = playlists.slice(0, MAX_LIB_PLAYLISTS).map((p) => ({
     id: str(p?.id, 200),
@@ -154,6 +160,7 @@ app.post('/api/sessions/:id/library', big, (req, res) => {
   }
   s.library = { songs: outSongs, playlists: outLists, orders: outOrders, updatedAt: Date.now() };
   s.knownIds = ids;
+  for (const x of outSongs) s.meta.set(x.id, { title: x.title, artist: x.artist });
   broadcast(s, { type: 'library-updated' });
   res.json({ ok: true, songs: outSongs.length, playlists: outLists.length });
 });
@@ -273,6 +280,7 @@ function hello(ws, m) {
       remaining: s.maxPerGuest > 0 ? Math.max(0, s.maxPerGuest - g.added) : null,
       hostOnline: !!s.host,
       nowPlaying: s.nowPlaying,
+      log: s.log,
     });
     s.host && send(s.host, { type: 'guests', count: [...s.guests.values()].filter((x) => x.ws).length });
   }
@@ -287,6 +295,17 @@ function onGuest(ws, m) {
   if (m.type === 'name') {
     g.name = clip(m.name, 20).replace(/[\r\n]/g, ' ').trim();
     return;
+  }
+  if (m.type === 'like') {
+    const e = s.log.find((x) => x.n === m.n);
+    if (!e || now - (g.lastLike || 0) < 250) return;
+    g.lastLike = now;
+    const who = s.likers.get(e.n) || new Set();
+    s.likers.set(e.n, who);
+    m.on ? who.add(guestId) : who.delete(guestId);
+    e.likes = who.size;
+    send(ws, { type: 'liked', n: e.n, on: !!m.on });
+    return broadcast(s, { type: 'log', log: s.log });
   }
   if (m.type === 'search') {
     const q = clip(m.q, 80).trim();
@@ -329,6 +348,8 @@ function onHost(ws, m) {
     for (const x of songs) {
       if (g.offered.size >= MAX_OFFERED) g.offered.delete(g.offered.values().next().value);
       g.offered.add(x.id);
+      if (s.meta.size >= 12000) s.meta.delete(s.meta.keys().next().value);
+      s.meta.set(x.id, { title: x.title, artist: x.artist });
     }
     return send(g.ws, { type: 'results', reqId: clip(String(m.reqId ?? ''), 16), songs });
   }
@@ -338,6 +359,11 @@ function onHost(ws, m) {
     if (!m.ok) {
       g.added = Math.max(0, g.added - 1);
       s.total = Math.max(0, s.total - 1);
+    } else {
+      const songId = clip(m.songId, 200);
+      s.log.push({ n: ++s.seq, songId, ...s.meta.get(songId), by: g.name || 'A guest', likes: 0 });
+      if (s.log.length > 100) s.likers.delete(s.log.shift().n);
+      broadcast(s, { type: 'log', log: s.log });
     }
     return send(g.ws, {
       type: 'added',
