@@ -20,6 +20,9 @@ input{width:100%;height:44px;border-radius:22px;background:var(--c);padding:0 18
 .tx{display:block;min-width:0}.tx b,.tx small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tx b{font-weight:500}.tx small,.m{color:var(--m);font-size:13px;margin-top:3px}
 .art{display:flex;flex:none;width:52px;aspect-ratio:1;border-radius:6px;overflow:hidden;position:relative;align-items:flex-end;padding:6px;font-weight:700}
+.art{container-type:inline-size}.tile{position:absolute;inset:0;width:100%;height:100%}
+.round .words{display:none}.round .disc{transform:translate(50px,50px)}
+@container (max-width:99px){.words{display:none}.disc{transform:translate(50px,50px)}}
 .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .round{border-radius:50%}
 .add{width:44px;height:44px;color:var(--p);font-size:24px;text-align:center}
@@ -87,7 +90,7 @@ nav a{flex:none;flex-direction:row;gap:16px;padding:12px 16px;font-size:16px}
 #az{right:14px}
 }
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap"></head>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=Lora:ital,wght@0,700;1,700&display=swap"></head>
 <body>
 <aside id="side"></aside>
 <main id="view">Loading…</main>
@@ -123,9 +126,40 @@ const likes = new Set(store.get('party.likes.' + ID, []));
 const covers = store.get('party.covers2', {}), wanted = new Map();
 const keyOf = (s) => (s.artist + '|' + (s.album || s.title)).toLowerCase();
 const plain = (t) => String(t).normalize('NFKD').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
-function art(s, cls = '', label = '') {
+// ── Record tile for songs without a picture. It is an SVG, so it scales to any space.
+const PRESENTER = ['Anirudh Iyer', 'Balasubramaniam'];
+const HUES = [112, 212, 268, 334, 4, 28, 174, 240];
+function lines(text) { // at most two lines of about 13 letters
+  const out = [];
+  for (const w of String(text).trim().split(/\s+/)) {
+    if (out.length && (out[out.length - 1] + ' ' + w).length <= 13) out[out.length - 1] += ' ' + w; else out.push(w);
+  }
+  if (out.length > 2) { out.length = 2; out[1] += '…'; }
+  return out.filter(Boolean).map((l) => (l.length > 22 ? l.slice(0, 21) + '…' : l));
+}
+function tile(s, kind) {
+  const c = HUES[hue(keyOf(s)) % HUES.length], pick = kind === 'pick', w = pick ? 75 : 100;
+  let y = 6, t = '';
+  const put = (l, size, x, width, extra = '') => {
+    size = Math.max(3.8, Math.min(size, width / (l.length * 0.7)));
+    y += size * 1.2;
+    t += `<text x="${x}" y="${y.toFixed(1)}" font-size="${size.toFixed(1)}"${l.length * size * 0.7 > width ? ` textLength="${width}" lengthAdjust="spacingAndGlyphs"` : ''} ${extra}>${esc(l)}</text>`;
+  };
+  if (!pick) {
+    const parts = kind === 'artist' ? [s.artist] : kind === 'album' ? [s.album || s.title, s.artist] : [s.title, s.artist, s.album];
+    parts.filter(Boolean).forEach((p) => { lines(String(p).toUpperCase()).forEach((l) => put(l, 7, 44, 53)); y += 1; });
+    y += 4;
+  }
+  ['Presented by', ...PRESENTER].forEach((l) => put(l, 6.2, pick ? 5 : 44, pick ? 65 : 53, 'font-style="italic"'));
+  const rings = [38, 35, 32, 29, 26].map((r) => `<circle r="${r}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".5"/>`).join('');
+  const wave = [3, 6, 4, 12, 7, 3, 3, 9, 14, 5, 3, 12, 4, 3, 6, 10, 4, 13, 5, 7, 4].map((v, i) => `M${48 + i * 2.3} ${89 - v / 2}v${v}`).join('');
+  return `<svg class="tile" viewBox="0 0 ${w} 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="${w}" height="100" fill="hsl(${c} 85% 27%)"/>`
+    + `<g class="disc" transform="translate(${pick ? '37.5 60) scale(.7' : '-2 50'})"><circle r="42" fill="#050505"/>${rings}<circle r="19" fill="hsl(${c} 65% 48%)"/><circle r="3" fill="#050505"/></g>`
+    + `<g class="words" fill="#fff" font-family="Lora, Georgia, serif" font-weight="700">${t}${pick ? '' : `<path d="${wave}" stroke="#000" stroke-width=".8"/>`}</g></svg>`;
+}
+function art(s, cls = '', label = '', kind = 'song') {
   const k = keyOf(s), url = hosted.has(k) ? '/api/sessions/' + ID + '/cover?k=' + enc(k) : covers[k];
-  return `<span class="art ${cls}" data-k="${esc(k)}" data-a="${esc(s.artist)}" data-n="${esc(s.album || s.title)}" style="background:hsl(${hue(k)} 50% 35%)">${label || esc((s.album || s.title || '♪')[0])}${url && !label ? `<img alt="" src="${esc(url)}">` : ''}</span>`;
+  return `<span class="art ${cls}" data-k="${esc(k)}" data-a="${esc(s.artist)}" data-n="${esc(s.album || s.title)}" >${label || tile(s, kind)}${url && !label ? `<img alt="" src="${esc(url)}">` : ''}</span>`;
 }
 const seen = new IntersectionObserver((es) => es.forEach((e) => {
   const d = e.target.dataset;
@@ -163,10 +197,10 @@ const list = (ids) => (ids || []).map((i) => byId.get(i)).filter(Boolean);
 const row = (s) => `<div class="row"><button class="open" data-song="${esc(s.id)}">${art(s)}<span class="tx"><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></span></button><button class="add" data-add="${esc(s.id)}" aria-label="Add ${esc(s.title)}">${adds.has(s.id) ? '✓' : '＋'}</button></div>`;
 const rows = (a) => a.length ? a.slice(0, limit).map(row).join('') + (a.length > limit ? '<div id="more">&nbsp;</div>' : '') : '<p class="m">Nothing here yet.</p>';
 const card = (go, pic, title, sub = '') => `<button class="card" data-go="${esc(go)}">${pic}<span class="tx"><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
-const albumCard = ([k, a]) => card('album/' + enc(k), art(a[0]), a[0].album, a[0].artist);
+const albumCard = ([k, a]) => card('album/' + enc(k), art(a[0], '', '', 'album'), a[0].album, a[0].artist);
 const songCard = (s) => `<button class="card" data-song="${esc(s.id)}">${art(s)}<span class="tx"><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></span></button>`;
-const artistRow = ([n, a]) => `<div class="row"><button class="open" data-go="artist/${enc(n)}">${art(a[0], 'round')}<span class="tx"><b>${esc(n)}</b><small>${a.length} songs</small></span></button></div>`;
-const quad = (p) => { const u = new Map(list(p.songIds).map((s) => [keyOf(s), s])); return `<span class="quad">${[...u.values()].slice(0, 4).map((s) => art(s)).join('')}</span>`; };
+const artistRow = ([n, a]) => `<div class="row"><button class="open" data-go="artist/${enc(n)}">${art(a[0], 'round', '', 'artist')}<span class="tx"><b>${esc(n)}</b><small>${a.length} songs</small></span></button></div>`;
+const quad = (p) => { const u = new Map(list(p.songIds).map((s) => [keyOf(s), s])); return `<span class="quad">${[...u.values()].slice(0, 4).map((s) => art(s, '', '', 'album')).join('')}</span>`; };
 const listRow = (p) => `<div class="row"><button class="open" data-go="list/${enc(p.id)}">${quad(p)}<span class="tx"><b>${esc(p.name)}</b><small>${p.songIds.length} songs</small></span></button></div>`;
 const section = (t, html) => html ? `<h2>${t}</h2><div class="scroll">${html}</div>` : '';
 const head = (t) => `<div class="top"><h1>${esc(t)}</h1><a class="btn" style="line-height:44px;color:#fff;text-decoration:none" href="#adds">Added · ${log.length}</a></div>`;
@@ -215,7 +249,7 @@ function page() {
     const a = p ? list(p.songIds) : albums.get(arg) || [];
     if (!a.length) return back + '<p class="m">Nothing here.</p>';
     pageIds = a.map((s) => s.id);
-    return `<div class="tint" style="--h:${hue(keyOf(a[0]))}">` + back + (p ? '' : `<div class="big">${art(a[0])}</div>`) + `<h1>${esc(p ? p.name : a[0].album)}</h1><p class="m">${esc(p ? a.length + ' songs' : [a[0].artist, a[0].year || ''].filter(Boolean).join(' · '))}</p><button class="btn on" data-all>Add all to queue</button> <button class="btn" data-ten>Shuffle 10 in</button></div>` + rows(a);
+    return `<div class="tint" style="--h:${hue(keyOf(a[0]))}">` + back + (p ? '' : `<div class="big">${art(a[0], '', '', 'album')}</div>`) + `<h1>${esc(p ? p.name : a[0].album)}</h1><p class="m">${esc(p ? a.length + ' songs' : [a[0].artist, a[0].year || ''].filter(Boolean).join(' · '))}</p><button class="btn on" data-all>Add all to queue</button> <button class="btn" data-ten>Shuffle 10 in</button></div>` + rows(a);
   }
   if (view === 'decade') {
     const a = lib.songs.filter((s) => s.year && Math.floor(s.year / 10) * 10 === +arg);
@@ -237,7 +271,7 @@ function page() {
   return `<div class="top"><button data-name><h1>${hi}, ${esc(name || 'there')} ✎</h1></button></div>`
     + `<div class="scroll" style="margin-top:14px"><a class="btn on" style="line-height:44px;text-decoration:none" href="#adds">Added · ${log.length}</a><button class="btn" data-invite>Invite</button><button class="btn" data-go="library/playlists">Playlists</button><button class="btn" data-go="library/albums">Albums</button><button class="btn" data-go="library/artists">Artists</button></div>`
     + `<div class="quick">${quick.map((x) => `<button data-song="${esc(x.id)}">${art(x)}<span>${esc(x.title)}</span></button>`).join('')}</div>`
-    + section('Top picks for you', [...mixes].slice(0, 8).map(([n, c]) => `<button class="pick" data-go="artist/${enc(n)}">${art(artists.get(n)[0])}<span><small>Artist mix · ${c} songs</small><b>${esc(n)}</b></span></button>`).join(''))
+    + section('Top picks for you', [...mixes].slice(0, 8).map(([n, c]) => `<button class="pick" data-go="artist/${enc(n)}">${art(artists.get(n)[0], '', '', 'pick')}<span><small>Artist mix · ${c} songs</small><b>${esc(n)}</b></span></button>`).join(''))
     + section('Recently added', list(o.added).slice(0, 14).map(songCard).join(''))
     + section('Recently played', list(o.recent).slice(0, 14).map(songCard).join(''))
     + section('Your playlists', lib.playlists.slice(0, 14).map((p) => card('list/' + enc(p.id), quad(p), p.name, p.songIds.length + ' songs')).join(''))
