@@ -9,6 +9,12 @@ await new Promise((r) => setTimeout(r, 800));
 const s = await (await fetch(`${base}/api/sessions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
 if (!s.id || !s.joinUrl.includes('/join/')) fail('create');
 const png = await fetch(s.qrUrl); if (png.headers.get('content-type') !== 'image/png') fail('qr');
+const lib = `${base}/api/sessions/${s.id}/library`;
+await fetch(lib, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${s.hostToken}` },
+  body: JSON.stringify({ songs: [{ id: 'l1', title: 'T', albumId: 'al', track: 2, disc: 1, duration: 90 }], playlists: [] }) });
+const l = await (await fetch(lib)).json();
+if (l.songs[0].albumId !== 'al' || l.songs[0].track !== 2 || l.songs[0].duration !== 90) fail('library fields');
+if (!(await (await fetch(s.joinUrl)).text()).includes('itunes.apple.com')) fail('guest page');
 const host = new WebSocket(`ws://localhost:${port}/ws`);
 const guest = new WebSocket(`ws://localhost:${port}/ws`);
 const got = [];
@@ -23,8 +29,13 @@ guest.on('message', (d) => {
   const m = JSON.parse(d); got.push('guest:' + m.type);
   if (m.type === 'welcome') guest.send(JSON.stringify({ type: 'add', songId: 'nope', mode: 'queue' })), guest.send(JSON.stringify({ type: 'search', q: 'so', reqId: '1' }));
   if (m.type === 'results') setTimeout(() => guest.send(JSON.stringify({ type: 'add', songId: 'x1', mode: 'queue' })), 1600);
-  if (m.type === 'added' && m.ok) {
+  if (m.type === 'log' && !got.includes('liking')) {
+    got.push('liking');
+    guest.send(JSON.stringify({ type: 'like', n: m.log[0].n, on: true }));
+  }
+  if (m.type === 'log' && m.log[0].likes === 1) {
     if (!got.includes('guest:error')) fail('unknown song should be rejected');
+    if (!got.includes('guest:log')) fail('shared add list');
     console.log('PASS', got.join(' '));
     srv.kill(); process.exit(0);
   }
