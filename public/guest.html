@@ -350,8 +350,8 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   const dup = d.add && log.find((x) => x.songId === d.add);
-  if (dup) sheet(`<h2 style="margin:0">${esc(dup.by)} already added this</h2><button class="btn on" data-now="queue" data-id="${esc(d.add)}">Add it again</button><button class="btn" data-close>Leave it</button>`);
-  else if (d.add) add(d.add);
+  if (dup) sheet(`<h2 style="margin:0">${esc(dup.by)} already added this</h2><button class="btn on" data-now="next" data-id="${esc(d.add)}">Add it again</button><button class="btn" data-close>Leave it</button>`);
+  else if (d.add) add(d.add, 'next');
   else if ('close' in d) sheet('');
   else if ('queue' in d) sheet('<h2 style="margin:0">Up next</h2>' + upNext.map((s) => `<div class="tx"><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></div>`).join(''));
   else if ('vote' in d) send({ type: 'vote', songId: np?.id });
