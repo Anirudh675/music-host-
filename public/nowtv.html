@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>Now playing</title>
+<style>body{margin:0;padding:48px;background:linear-gradient(150deg,#2a1466,#0d0d0d);min-height:100vh;box-sizing:border-box;color:#fff;font:28px system-ui,sans-serif;display:flex}main{flex:1;min-width:0}aside{width:320px;text-align:center}h1{font-size:68px;margin:12px 0}small{color:#bbb}img{width:280px;border-radius:16px}a{color:#cbb8ff}</style>
+<main id="m">Loading…</main><aside><div id="q"></div><p id="s"></p><a href="/tv" tabindex="0">Games</a></aside>
+<script>
+// Old TV browser: no async/await.
+var id, code='', last='', song='', audio=new Audio(), blocked=false;
+try{id=localStorage.getItem('tv.id')}catch(e){}
+if(!id){id='';while(id.length<28)id+=Math.random().toString(36).slice(2);id=id.slice(0,28);try{localStorage.setItem('tv.id',id)}catch(e){}}
+function hello(){fetch('/api/tvs/hello',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:id})}).then(function(r){return r.json()}).then(function(j){code=j.code;last=''}).catch(function(){setTimeout(hello,3000)})}
+function play(){var p=audio.play();if(p&&p.then)p.then(function(){blocked=false},function(){blocked=true})}
+function sound(a){
+  document.getElementById('s').textContent=blocked?'Press OK on the remote to turn sound on':'';
+  if(!a){audio.pause();song='';return}
+  var at=a.position+(a.playing?a.age:0);
+  if(a.url!==song){song=a.url;audio.src=a.url;audio.onloadedmetadata=function(){try{audio.currentTime=at}catch(e){}}}
+  else if(audio.readyState>0&&isFinite(audio.duration)&&Math.abs(audio.currentTime-at)>5)try{audio.currentTime=at}catch(e){}
+  if(a.playing){if(audio.paused)play()}else audio.pause();
+}
+document.addEventListener('keydown',function(e){if(e.keyCode===13&&song)play()});
+document.addEventListener('click',function(){if(song)play()});
+function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function draw(d){
+  var k=JSON.stringify(d); if(k===last)return; last=k;
+  var h;
+  if(!d.paired)h='<h2>Connect your phone</h2><p>In Resonus, open Car QR &amp; guests and tap <b>Find TVs</b></p><h1>'+code+'</h1>';
+  else h='<small>Now playing</small><h1>'+esc(d.now?d.now.title:'Nothing playing')+'</h1><h2>'+esc(d.now&&d.now.artist)+'</h2><p><small>Up next</small></p>'+d.next.slice(0,6).map(function(s){return '<p>'+esc(s.title)+' <small>'+esc(s.artist)+'</small></p>'}).join('');
+  document.getElementById('m').innerHTML=h;
+  document.getElementById('q').innerHTML=d.paired?'<img src="'+esc(d.qr)+'" alt="Scan to join"><p>Scan to add songs</p>':'';
+}
+function poll(){fetch('/api/tv/'+id).then(function(r){return r.json()}).then(function(d){if(!d.known)hello();sound(d.audio);var view={paired:d.paired,now:d.now,next:d.next,qr:d.qr};draw(view)}).catch(function(){}).then(function(){setTimeout(poll,2000)})}
+hello();poll();
+</script>
