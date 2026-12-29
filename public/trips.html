@@ -16,19 +16,19 @@ async function shrink(file) {
   return c.toDataURL('image/jpeg', 0.7);
 }
 const warn = (s) => (s ? '' : '<p><small>No database is set up, so trips are lost when the server restarts.</small></p>');
-const top = (list) => Object.entries(list.filter(Boolean).reduce((o, k) => ((o[k] = (o[k] || 0) + 1), o), {})).sort((a, b) => b[1] - a[1]);
+const rank = (list) => Object.entries(list.filter(Boolean).reduce((o, k) => ((o[k] = (o[k] || 0) + 1), o), {})).sort((a, b) => b[1] - a[1]);
 function facts(t) {
   const out = [], add = (label, value, note) => value && out.push([label, String(value), note || '']);
   const mins = Math.round(((t.ended || Date.now()) - t.started) / 60000);
   add('Time on the road', mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min');
   add('Songs played', t.plays.length);
-  const artists = top(t.plays.map((p) => p.artist)), songs = top(t.plays.map((p) => p.title)), dj = top(t.plays.map((p) => p.by))[0];
+  const artists = rank(t.plays.map((p) => p.artist)), songs = rank(t.plays.map((p) => p.title)), dj = rank(t.plays.map((p) => p.by))[0];
   add('Top artists', artists.slice(0, 3).map((a) => a[0]).join(', '));
   if (songs[0]?.[1] > 1) add('On repeat', songs[0][0], songs[0][1] + ' plays');
   if (dj) add('Award: Top DJ', dj[0], dj[1] + ' songs added');
   const loved = [...t.plays].sort((a, b) => (b.likes || 0) - (a.likes || 0))[0];
   if (loved?.likes) add('Award: Most loved pick', loved.title, (loved.by ? 'picked by ' + loved.by + ' · ' : '') + loved.likes + ' hearts');
-  const writer = top(t.notes.map((n) => n.name))[0];
+  const writer = rank(t.notes.map((n) => n.name))[0];
   if (writer) add('Award: Diary keeper', writer[0], writer[1] + ' memories');
   const years = {};
   t.plays.forEach((p) => p.by && p.year && (years[p.by] = years[p.by] || []).push(p.year));
