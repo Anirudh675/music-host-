@@ -467,18 +467,20 @@ function djButtons() {
   const ask = async (wake) => {
     const prompt_ = window.prompt(wake ? 'Any wishes for the wake-up songs? (optional)' : 'What should the DJ play?', '');
     if (prompt_ === null) return;
-    toast('The DJ is choosing…');
-    const r = await fetch(`/api/sessions/${ID}/dj`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: prompt_, wake }) });
-    const j = await r.json();
-    if (!r.ok) return toast(j.error);
-    if (!window.confirm(j.songs.map((s) => `${s.title} - ${s.artist}`).join('\n') + '\n\nAdd these?')) return;
-    for (const s of j.songs) { add(s.id, 'queue'); await new Promise((done) => setTimeout(done, 600)); }
-  };
-  document.getElementById('tvBtn').onclick = async () => {
-    const code = window.prompt('Enter the 6-digit code on the TV');
-    if (!code) return;
-    const r = await fetch(`/api/sessions/${ID}/tv`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: code.trim() }) });
-    toast(r.ok ? 'TV connected' : 'That code did not work');
+    const show = (html) => sheet(`<h2 style="margin:0">DJ</h2>${html}<button class="btn" data-close>Close</button>`);
+    show('<p>The DJ is choosing. This can take up to a minute…</p>');
+    let j;
+    try {
+      const r = await fetch(`/api/sessions/${ID}/dj`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: prompt_, wake }) });
+      j = await r.json().catch(() => ({ error: `The server answered ${r.status}` }));
+      if (!r.ok && !j.error) j.error = `The server answered ${r.status}`;
+    } catch { j = { error: 'No connection to the server' }; }
+    if (j.error || !j.songs.length) return show(`<p>${esc(j.error || 'No songs matched. Try other words.')}</p>`);
+    show(`<div style="max-height:45vh;overflow:auto">${j.songs.map((x) => `<p>${esc(x.title)}<br><small>${esc(x.artist)}</small></p>`).join('')}</div><button class="btn on" id="djAdd">Add all ${j.songs.length}</button>`);
+    document.getElementById('djAdd').onclick = async () => {
+      sheet('');
+      for (const x of j.songs) { add(x.id, 'queue'); await new Promise((done) => setTimeout(done, 600)); }
+    };
   };
   document.getElementById('djBtn').onclick = () => ask(false);
   document.getElementById('wakeBtn').onclick = () => ask(true);
