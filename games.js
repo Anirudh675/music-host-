@@ -97,26 +97,37 @@ export function gameRoutes(app, sessions, base) {
     if (!key) return res.status(501).json({ error: 'The AI DJ has no API key yet' });
     if (Date.now() - (asked.get(s.id) || 0) < 20000) return res.status(429).json({ error: 'Wait a few seconds' });
     asked.set(s.id, Date.now());
-    const songs = mix([...s.meta]).slice(0, 800);
+    const songs = mix([...s.meta]).slice(0, 400);
     const count = Math.min(20, Number(req.body.count) || 10);
     const want = req.body.wake ? `A wake-up set: start calm and get steadily livelier. ${str(req.body.prompt, 200)}` : str(req.body.prompt, 200);
-    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-      signal: AbortSignal.timeout(60000),
-      body: JSON.stringify({ model: process.env.AI_MODEL || 'openrouter/free', max_tokens: 4000,
-        messages: [
-          { role: 'system', content: `Pick ${count} songs from the numbered list that fit the request, in play order. Reply with only a JSON array of numbers.` },
-          { role: 'user', content: `Request: ${want}\n\n${songs.map(([, m], i) => `${i} ${m.title} - ${m.artist} ${m.year || ''}`).join('\n')}` },
-        ] }),
-    });
-    const body = await r.json().catch(() => ({}));
-    const found = String(body.choices?.[0]?.message?.content || '').match(/\[[\d,\s]*\]/g);
-    if (!r.ok || !found) {
-      console.error(`AI ${r.status} ${JSON.stringify(body).slice(0, 300)}`);
-      return res.status(502).json({ error: r.status === 429 ? 'The AI is busy. Try again in a minute' : 'The AI did not answer. Try again' });
+    // The free router picks a different model each time, so a bad answer is worth asking again.
+    const list = songs.map(([, m], i) => `${i} ${m.title} - ${m.artist} ${m.year || ''}`).join('\n');
+    let picks = null, busy = false;
+    for (let attempt = 0; attempt < 3 && !picks; attempt++) {
+      try {
+        const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+          signal: AbortSignal.timeout(30000),
+          body: JSON.stringify({ model: process.env.AI_MODEL || 'openrouter/free', max_tokens: 4000,
+            messages: [{ role: 'user', content: `Pick ${count} songs from the numbered list below that fit this request, in play order: ${want || 'a good mix'}\nAnswer with only the song numbers as a JSON array, for example [4,17,2]. No other words.\n\n${list}` }] }),
+        });
+        const body = await r.json().catch(() => ({}));
+        const text = String(body.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
+        const arrays = text.match(/\[[\s\d,"']*\d[\s\d,"']*\]/g);
+        const found = (arrays ? arrays.at(-1) : /^[\s\d,.]+$/.test(text) ? text : '').match(/\d+/g);
+        const good = (found || []).map(Number).filter((i) => songs[i]);
+        if (good.length) picks = good;
+        else {
+          busy = r.status === 429;
+          console.error(`AI try ${attempt + 1}: ${r.status} ${body.model || ''} ${JSON.stringify(body.error || text).slice(0, 200)}`);
+          if (r.status === 401 || r.status === 402) return res.status(502).json({ error: 'The AI key was refused. Check it on OpenRouter' });
+        }
+      } catch (e) {
+        console.error(`AI try ${attempt + 1}: ${e.message}`);
+      }
     }
-    const picks = JSON.parse(found.at(-1));
+    if (!picks) return res.status(502).json({ error: busy ? 'The AI is busy. Try again in a minute' : 'The AI did not answer. Try again' });
     res.json({ songs: [...new Set(picks)].map((i) => songs[i]).filter(Boolean).slice(0, count).map(([id, m]) => ({ id, title: m.title, artist: m.artist })) });
   }));
 }
