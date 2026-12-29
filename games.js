@@ -97,7 +97,7 @@ export function gameRoutes(app, sessions, base) {
     if (!key) return res.status(501).json({ error: 'The AI DJ has no API key yet' });
     if (Date.now() - (asked.get(s.id) || 0) < 20000) return res.status(429).json({ error: 'Wait a few seconds' });
     asked.set(s.id, Date.now());
-    const songs = mix([...s.meta]).slice(0, 400);
+    const songs = mix([...s.meta]).slice(0, 200);
     const count = Math.min(20, Number(req.body.count) || 10);
     const want = req.body.wake ? `A wake-up set: start calm and get steadily livelier. ${str(req.body.prompt, 200)}` : str(req.body.prompt, 200);
     // The free router picks a different model each time, so a bad answer is worth asking again.
@@ -108,11 +108,11 @@ export function gameRoutes(app, sessions, base) {
         const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
           headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-          signal: AbortSignal.timeout(30000),
-          body: JSON.stringify({ model: process.env.AI_MODEL || 'openrouter/free', max_tokens: 4000,
+          signal: AbortSignal.timeout(75000),
+          body: JSON.stringify({ model: process.env.AI_MODEL || 'openrouter/free', max_tokens: 12000, reasoning: { effort: 'low' },
             messages: [{ role: 'user', content: `Pick ${count} songs from the numbered list below that fit this request, in play order: ${want || 'a good mix'}\nAnswer with only the song numbers as a JSON array, for example [4,17,2]. No other words.\n\n${list}` }] }),
         });
-        const body = await r.json().catch(() => ({}));
+        const body = await r.json().catch((e) => ({ error: `reply not read: ${e.message}` }));
         const text = String(body.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
         const arrays = text.match(/\[[\s\d,"']*\d[\s\d,"']*\]/g);
         const found = (arrays ? arrays.at(-1) : /^[\s\d,.]+$/.test(text) ? text : '').match(/\d+/g);
@@ -120,7 +120,7 @@ export function gameRoutes(app, sessions, base) {
         if (good.length) picks = good;
         else {
           busy = r.status === 429;
-          console.error(`AI try ${attempt + 1}: ${r.status} ${body.model || ''} ${JSON.stringify(body.error || text).slice(0, 200)}`);
+          console.error(`AI try ${attempt + 1}: ${r.status} ${body.model || ''} ${body.choices?.[0]?.finish_reason || ''} ${JSON.stringify(body.error || text).slice(0, 200)}`);
           if (r.status === 401 || r.status === 402) return res.status(502).json({ error: 'The AI key was refused. Check it on OpenRouter' });
         }
       } catch (e) {
