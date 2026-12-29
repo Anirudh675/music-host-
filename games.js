@@ -92,24 +92,31 @@ export function gameRoutes(app, sessions, base) {
 
   const asked = new Map();
   app.post('/api/sessions/:id/dj', json, route(async (req, res) => {
-    const s = sessions.get(req.params.id), key = process.env.ANTHROPIC_API_KEY;
+    const s = sessions.get(req.params.id), key = process.env.OPENROUTER_API_KEY;
     if (!s) return res.status(404).json({ error: 'no session' });
     if (!key) return res.status(501).json({ error: 'The AI DJ has no API key yet' });
     if (Date.now() - (asked.get(s.id) || 0) < 20000) return res.status(429).json({ error: 'Wait a few seconds' });
     asked.set(s.id, Date.now());
-    const songs = mix([...s.meta]).slice(0, 1500);
+    const songs = mix([...s.meta]).slice(0, 800);
     const count = Math.min(20, Number(req.body.count) || 10);
     const want = req.body.wake ? `A wake-up set: start calm and get steadily livelier. ${str(req.body.prompt, 200)}` : str(req.body.prompt, 200);
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
+    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
-      headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: process.env.AI_MODEL || 'claude-haiku-5-5', max_tokens: 500,
-        system: `Pick ${count} songs from the numbered list that fit the request, in play order. Reply with only a JSON array of numbers.`,
-        messages: [{ role: 'user', content: `Request: ${want}\n\n${songs.map(([, m], i) => `${i} ${m.title} - ${m.artist} ${m.year || ''}`).join('\n')}` }] }),
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(60000),
+      body: JSON.stringify({ model: process.env.AI_MODEL || 'openrouter/free', max_tokens: 4000,
+        messages: [
+          { role: 'system', content: `Pick ${count} songs from the numbered list that fit the request, in play order. Reply with only a JSON array of numbers.` },
+          { role: 'user', content: `Request: ${want}\n\n${songs.map(([, m], i) => `${i} ${m.title} - ${m.artist} ${m.year || ''}`).join('\n')}` },
+        ] }),
     });
-    if (!r.ok) throw new Error(`AI ${r.status} ${(await r.text()).slice(0, 200)}`);
-    const text = (await r.json()).content.map((c) => c.text || '').join('');
-    const picks = JSON.parse(text.match(/\[[\d,\s]*\]/)[0]);
+    const body = await r.json().catch(() => ({}));
+    const found = String(body.choices?.[0]?.message?.content || '').match(/\[[\d,\s]*\]/g);
+    if (!r.ok || !found) {
+      console.error(`AI ${r.status} ${JSON.stringify(body).slice(0, 300)}`);
+      return res.status(502).json({ error: r.status === 429 ? 'The AI is busy. Try again in a minute' : 'The AI did not answer. Try again' });
+    }
+    const picks = JSON.parse(found.at(-1));
     res.json({ songs: [...new Set(picks)].map((i) => songs[i]).filter(Boolean).slice(0, count).map(([id, m]) => ({ id, title: m.title, artist: m.artist })) });
   }));
 }
