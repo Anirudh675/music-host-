@@ -1,0 +1,81 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trip diary</title>
+<style>body{margin:0 auto;max-width:640px;padding:20px;background:#121212;color:#fff;font:16px system-ui,sans-serif}a{color:#b9a0ff}.c{display:block;background:#1e1e1e;border-radius:12px;padding:12px;margin:8px 0;text-decoration:none;color:#fff}small{color:#aaa}.w{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px}.w div{flex:0 0 80%;scroll-snap-align:center;box-sizing:border-box;min-height:300px;border-radius:20px;padding:24px;display:flex;flex-direction:column;justify-content:center;font-size:20px;background:linear-gradient(150deg,#7c4dff,#1b1035)}.w div:nth-child(even){background:linear-gradient(150deg,#0f9d58,#06281a)}.w b{font-size:34px;overflow-wrap:anywhere}img{max-width:100%;border-radius:8px}input,textarea,button{box-sizing:border-box;width:100%;margin:4px 0;padding:12px;border-radius:10px;border:0;background:#2a2a2a;color:#fff;font:inherit}button{background:#7c4dff}</style>
+<main id="m">Loading…</main>
+<script>
+const h = new URLSearchParams(location.hash.slice(1));
+try { if (h.get('o')) localStorage.setItem('trip.owner', h.get('o')); } catch {}
+let owner = h.get('o') || ''; try { owner = owner || localStorage.getItem('trip.owner') || ''; } catch {}
+const id = h.get('t');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const when = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+const api = async (p, o = {}) => { const r = await fetch('/api/trips' + p, { ...o, headers: { 'x-owner': owner, 'content-type': 'application/json' } }); if (!r.ok) throw new Error((await r.json()).error); return r.json(); };
+async function shrink(file) {
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 900 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.7);
+}
+const warn = (s) => (s ? '' : '<p><small>No database is set up, so trips are lost when the server restarts.</small></p>');
+const rank = (list) => Object.entries(list.filter(Boolean).reduce((o, k) => ((o[k] = (o[k] || 0) + 1), o), {})).sort((a, b) => b[1] - a[1]);
+function facts(t) {
+  const out = [], add = (label, value, note) => value && out.push([label, String(value), note || '']);
+  const mins = Math.round(((t.ended || Date.now()) - t.started) / 60000);
+  add('Time on the road', mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min');
+  add('Songs played', t.plays.length);
+  const artists = rank(t.plays.map((p) => p.artist)), songs = rank(t.plays.map((p) => p.title)), dj = rank(t.plays.map((p) => p.by))[0];
+  add('Top artists', artists.slice(0, 3).map((a) => a[0]).join(', '));
+  if (songs[0]?.[1] > 1) add('On repeat', songs[0][0], songs[0][1] + ' plays');
+  if (dj) add('Award: Top DJ', dj[0], dj[1] + ' songs added');
+  const loved = [...t.plays].sort((a, b) => (b.likes || 0) - (a.likes || 0))[0];
+  if (loved?.likes) add('Award: Most loved pick', loved.title, (loved.by ? 'picked by ' + loved.by + ' · ' : '') + loved.likes + ' hearts');
+  const writer = rank(t.notes.map((n) => n.name))[0];
+  if (writer) add('Award: Diary keeper', writer[0], writer[1] + ' memories');
+  const years = {};
+  t.plays.forEach((p) => p.by && p.year && (years[p.by] = years[p.by] || []).push(p.year));
+  const old = Object.entries(years).map(([n, y]) => [n, Math.round(y.reduce((a, b) => a + b, 0) / y.length)]).sort((a, b) => a[1] - b[1])[0];
+  if (old) add('Award: Throwback fan', old[0], 'picks from around ' + old[1]);
+  return out;
+}
+const wrapped = (t) => `<div class="w">${facts(t).map(([l, v, n]) => `<div>${esc(l)}<b>${esc(v)}</b>${esc(n)}</div>`).join('')}</div><button id="save">Save as image</button>`;
+function poster(t) {
+  const list = facts(t), c = document.createElement('canvas');
+  c.width = 1080; c.height = 300 + list.length * 190;
+  const g = c.getContext('2d'), grad = g.createLinearGradient(0, 0, 1080, c.height);
+  grad.addColorStop(0, '#5b2bd9'); grad.addColorStop(1, '#10081f');
+  g.fillStyle = grad; g.fillRect(0, 0, 1080, c.height);
+  const line = (text, y, size) => { g.font = `bold ${size}px system-ui,sans-serif`; g.fillText(text, 70, y, 940); };
+  g.fillStyle = '#fff'; line(t.name, 150, 68);
+  list.forEach(([l, v, n], i) => { const y = 290 + i * 190; g.fillStyle = '#cbb8ff'; line(l, y, 30); g.fillStyle = '#fff'; line(v, y + 60, 52); g.fillStyle = '#cbb8ff'; line(n, y + 100, 28); });
+  const a = document.createElement('a'); a.download = 'trip-wrapped.png'; a.href = c.toDataURL(); a.click();
+}
+async function show() {
+  const m = document.getElementById('m');
+  if (!id) {
+    const d = await api('');
+    m.innerHTML = '<h1>Your trips</h1>' + warn(d.saved) + (d.trips.map((t) => `<a class="c" href="#t=${t.id}">${esc(t.name)}<br><small>${when(t.started)} · ${t.songs} songs</small></a>`).join('') || '<p>No trips yet.</p>');
+    return;
+  }
+  const t = await api('/' + id);
+  m.innerHTML = `${t.owner ? '<a href="#">All trips</a>' : ''}<h1>${esc(t.name)}</h1><small>${when(t.started)}${t.ended ? ' to ' + when(t.ended) : ' · on the road'}</small>${warn(t.saved)}
+  ${!t.ended || t.owner ? '<h2>Add a memory</h2><input id="n" placeholder="Your name" maxlength="20"><textarea id="x" placeholder="What happened?" maxlength="500"></textarea><input id="f" type="file" accept="image/*"><button id="add">Add</button>' : ''}
+  <h2>Wrapped</h2>${wrapped(t)}
+  <h2>Diary</h2>${t.notes.map((n) => `<div class="c">${esc(n.text)}${n.photo ? `<img src="${esc(n.photo)}" alt="">` : ''}<br><small>${esc(n.name)} · ${when(n.at)}</small></div>`).join('') || '<p>Nothing written yet.</p>'}
+  <h2>Songs (${t.plays.length})</h2>${t.plays.map((p) => `<div class="c">${esc(p.title)}<br><small>${esc(p.artist)}${p.by ? ' · added by ' + esc(p.by) : ''}</small></div>`).join('')}
+  ${t.owner ? '<button id="del">Delete this trip</button>' : ''}`;
+  const add = document.getElementById('add'), del = document.getElementById('del');
+  if (add) add.onclick = async () => {
+    add.disabled = true;
+    try {
+      const f = document.getElementById('f').files[0];
+      await api(`/${id}/notes`, { method: 'POST', body: JSON.stringify({ name: document.getElementById('n').value, text: document.getElementById('x').value, photo: f ? await shrink(f) : '' }) });
+      await show();
+    } catch (e) { add.disabled = false; add.textContent = 'Could not add (' + e.message + '). Try again'; }
+  };
+  const save = document.getElementById('save');
+  if (save) save.onclick = () => poster(t);
+  let sure = false;
+  if (del) del.onclick = async () => { if (!sure) { sure = true; del.textContent = 'Tap again to delete for good'; return; } await api('/' + id, { method: 'DELETE' }); location.hash = ''; };
+}
+onhashchange = () => location.reload();
+show().catch(() => { document.getElementById('m').textContent = 'This trip could not be loaded.'; });
+</script>
