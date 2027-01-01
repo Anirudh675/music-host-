@@ -25,6 +25,22 @@ async function hostLine(song) {
   } catch { return plain; }
 }
 
+/** The host's line as lifelike speech, or null to let the device read it instead. */
+async function speak(text) {
+  if (!OPENROUTER_API_KEY) return null;
+  const { TTS_MODEL = 'fish-audio/s3-pro:free', TTS_VOICE } = process.env;
+  try {
+    const r = await fetch('https://openrouter.ai/api/v1/audio/speech', {
+      method: 'POST', signal: AbortSignal.timeout(25000),
+      headers: { authorization: `Bearer ${OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ model: TTS_MODEL, input: text, response_format: 'mp3', ...(TTS_VOICE && { voice: TTS_VOICE }) }),
+    });
+    if (r.ok) return Buffer.from(await r.arrayBuffer());
+    console.error(`TTS ${r.status} ${(await r.text()).slice(0, 300)}`);
+  } catch (e) { console.error(`TTS ${e.message}`); }
+  return null;
+}
+
 let queue = [], current = null, turning = null;
 async function advance() {
   if (queue.length < 2) {
@@ -35,13 +51,15 @@ async function advance() {
   }
   const song = queue.shift();
   if (!song) throw new Error('no songs found');
-  current = { song, line: await hostLine(song), started: Date.now(), ends: Date.now() + (song.duration || 200) * 1000 + 6000 };
+  const line = await hostLine(song);
+  const voice = await speak(line);
+  current = { song, line, voice, started: Date.now(), ends: Date.now() + (song.duration || 200) * 1000 + 9000 };
 }
 async function now() {
   if (!current || Date.now() >= current.ends) await (turning ||= advance().finally(() => (turning = null)));
-  const { song, line, started } = current;
-  // The first six seconds of each slot belong to the host.
-  return { station: STATION, id: song.id, title: song.title, artist: song.artist || '', line, at: (Date.now() - started) / 1000 - 6, next: queue[0]?.title || '' };
+  const { song, line, voice, started } = current;
+  // The first nine seconds of each slot belong to the host.
+  return { station: STATION, id: song.id, title: song.title, artist: song.artist || '', line, at: (Date.now() - started) / 1000 - 9, voice: Boolean(voice), next: queue[0]?.title || '' };
 }
 
 const PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Home Radio</title>
@@ -49,7 +67,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content
 img{width:320px;height:320px;max-width:70vw;border-radius:18px;background:#222;box-shadow:18px 26px 50px #000c;transform:perspective(800px) rotateX(8deg) rotateY(-12deg)}button{margin-top:20px;padding:16px 40px;border:0;border-radius:40px;background:#7c4dff;color:#fff;font:inherit}</style>
 <h2 id="s">Home Radio</h2><img id="c" alt=""><h1 id="t"></h1><p id="a"></p><p id="l"></p><small id="n"></small><button id="b" autofocus>Tune in</button>
 <script>
-var on=false,id='',audio=new Audio(),d;
+var on=false,id='',audio=new Audio(),host=new Audio(),d;
 function $(i){return document.getElementById(i)}
 function say(x){if(window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(x))}}
 function sync(){
@@ -60,10 +78,10 @@ function sync(){
 function poll(){fetch('/radio/now').then(function(r){return r.json()}).then(function(j){
   if(j.error){$('l').textContent=j.error;return}
   d=j;$('s').textContent=j.station;$('t').textContent=j.title;$('a').textContent=j.artist;$('l').textContent=j.line;$('n').textContent=j.next?'Next: '+j.next:'';
-  if(j.id!==id){id=j.id;$('c').src='/radio/cover?id='+encodeURIComponent(j.id);if(on){audio.pause();say(j.line)}}
+  if(j.id!==id){id=j.id;$('c').src='/radio/cover?id='+encodeURIComponent(j.id);if(on){audio.pause();if(j.voice){host.src='/radio/voice?n='+encodeURIComponent(j.id);var p=host.play();if(p&&p.catch)p.catch(function(){say(j.line)})}else say(j.line)}}
   sync();
 }).catch(function(){}).then(function(){setTimeout(poll,2000)})}
-$('b').onclick=function(){on=!on;$('b').textContent=on?'Stop':'Tune in';if(on){audio.play();sync()}else{audio.pause();if(window.speechSynthesis)speechSynthesis.cancel()}};
+$('b').onclick=function(){on=!on;$('b').textContent=on?'Stop':'Tune in';if(on){audio.play();sync()}else{audio.pause();host.pause();if(window.speechSynthesis)speechSynthesis.cancel()}};
 poll();
 </script>`;
 
@@ -83,6 +101,7 @@ export function radioRoutes(app) {
       return res.set('www-authenticate', 'Basic realm="Home Radio"').status(401).send('Password needed');
     }
   try {
+    if (req.path === '/voice') return current?.voice ? res.writeHead(200, { 'content-type': 'audio/mpeg' }).end(current.voice) : res.writeHead(404).end();
     if (req.path === '/') return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(PAGE);
     if (req.path === '/now') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(await now()));
     if (req.path === '/stream' || req.path === '/cover') {
